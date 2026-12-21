@@ -23,6 +23,7 @@ This project is still a work in progress, and I know there's a lot more I can im
 ## 🛠️ Built With
 
 - TypeScript
+- JavaScript
 
 Honestly, this is my first time working with TypeScript, so I'm still learning and figuring things out along the way. It's been a fun experience so far!
 
