@@ -130,9 +130,13 @@ async function Results({ q, sort, page }: { q: string; sort: string; page: numbe
         )}
         <span className="text-sm text-[var(--fg-muted)] px-2">
           Halaman <span className="font-medium text-[var(--fg)]">{data.pageInfo.currentPage}</span>
-          {data.pageInfo.lastPage ? ` dari ${Math.min(data.pageInfo.lastPage, 50)}` : ""}
+          {!data.pageInfo.hasNextPage
+            ? ` dari ${data.pageInfo.currentPage}`
+            : data.pageInfo.lastPage && data.pageInfo.lastPage <= 50
+              ? ` dari ${data.pageInfo.lastPage}`
+              : ""}
         </span>
-        {data.pageInfo.hasNextPage && page < 50 ? (
+        {data.pageInfo.hasNextPage ? (
           <Link href={`${base}&page=${page + 1}`} className="btn-secondary !py-2">
             Berikutnya <ChevronRight size={16} />
           </Link>

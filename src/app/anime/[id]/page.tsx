@@ -7,6 +7,8 @@ import { getSessionUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { FavoriteButton } from "@/components/favorite-button";
 import { RatingControl } from "@/components/rating-control";
+import { ListControls } from "@/components/list-controls";
+import { EpisodeRating } from "@/components/episode-rating";
 
 type Props = { params: Promise<{ id: string }> };
 
@@ -98,6 +100,13 @@ export default async function AnimeDetailPage({ params }: Props) {
                 initialFavorite={isFavorite}
                 isLoggedIn={!!user}
               />
+              <ListControls
+                animeId={anime.id}
+                animeTitle={title}
+                animeImage={cover}
+                animeEpisodes={anime.episodes}
+                isLoggedIn={!!user}
+              />
               <a
                 href={`https://myanimelist.net/anime/${anime.id}`}
                 target="_blank"
@@ -161,7 +170,7 @@ export default async function AnimeDetailPage({ params }: Props) {
                   {anime.genres.map((g) => (
                     <Link
                       key={g}
-                      href={`/search?q=${encodeURIComponent(g)}`}
+                      href={`/?genre=${encodeURIComponent(g)}`}
                       className="rounded-full border border-[var(--border)] bg-[var(--bg-elev)] px-3 py-1.5 text-xs text-[var(--fg-muted)] hover:bg-[var(--bg-muted)] hover:text-[var(--fg)]"
                     >
                       {g}
@@ -179,9 +188,11 @@ export default async function AnimeDetailPage({ params }: Props) {
                   : "Belum ada rating. Jadi yang pertama!"}
               </p>
               <div className="mt-4">
-                <RatingControl animeId={anime.id} initialRating={userRating} isLoggedIn={!!user} />
+                <RatingControl animeId={anime.id} animeTitle={title} animeImage={cover} initialRating={userRating} isLoggedIn={!!user} />
               </div>
             </div>
+
+            <EpisodeRating animeId={anime.id} animeTitle={title} totalEpisodes={anime.episodes} isLoggedIn={!!user} />
 
             <div className="mt-8">
               <h2 className="text-lg font-semibold text-[var(--fg)] mb-3">Tonton</h2>

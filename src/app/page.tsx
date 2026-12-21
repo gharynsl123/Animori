@@ -1,10 +1,20 @@
 import { Suspense } from "react";
 import Link from "next/link";
-import { ArrowRight, Search, ScanSearch, TrendingUp, CalendarDays, Star } from "lucide-react";
-import { getTrendingAnime, getPopularAnime, getSeasonalAnime } from "@/lib/anilist";
+import { ArrowRight, Search, ScanSearch, TrendingUp, CalendarDays, Star, SlidersHorizontal } from "lucide-react";
+import { getAnimeByFilter, getTrendingAnime, getPopularAnime, getSeasonalAnime, GENRES, FORMATS } from "@/lib/anilist";
 import { AnimeCard, AnimeCardSkeleton } from "@/components/anime-card";
 
-export default function Home() {
+type Props = { searchParams: Promise<{ genre?: string; format?: string; sort?: string; q?: string; page?: string }> };
+
+export default async function Home({ searchParams }: Props) {
+  const sp = await searchParams;
+  const genre = sp.genre || "";
+  const format = sp.format || "";
+  const q = (sp.q || "").trim();
+  const sort = (sp.sort || "TRENDING_DESC") as "TRENDING_DESC" | "POPULARITY_DESC" | "SCORE_DESC" | "START_DATE_DESC";
+  const page = Math.max(1, Number(sp.page || "1") || 1);
+  const hasFilter = !!(genre || format || q || sp.sort === "SCORE_DESC" || sp.sort === "START_DATE_DESC" || sp.sort === "POPULARITY_DESC");
+
   return (
     <main>
       <section className="border-b border-[var(--border)] bg-[linear-gradient(180deg,var(--primary-soft)_0%,var(--bg)_100%)]">
@@ -35,39 +45,97 @@ export default function Home() {
         </div>
       </section>
 
-      <div className="container-shell py-10 space-y-14">
-        <AnimeSection
-          title="Sedang Tren"
-          subtitle="Anime yang lagi banyak dibicarakan"
-          icon={<TrendingUp size={20} className="text-[var(--primary)]" />}
-          href="/search?sort=trending"
-        >
-          <Suspense fallback={<CardGridSkeleton count={10} />}>
-            <TrendingList />
-          </Suspense>
-        </AnimeSection>
+      <div className="container-shell py-10 space-y-10">
+        <section className="card-surface p-5">
+          <div className="flex items-center gap-2 mb-4">
+            <SlidersHorizontal size={18} className="text-[var(--primary)]" />
+            <h2 className="text-lg font-semibold text-[var(--fg)]">Filter Anime</h2>
+          </div>
+          <form action="/" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+            <div className="lg:col-span-2">
+              <label className="block text-xs font-medium text-[var(--fg-muted)] mb-1.5">Cari judul</label>
+              <input name="q" defaultValue={q} placeholder="Contoh: Naruto..." className="input-base !py-2.5 text-sm" />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-[var(--fg-muted)] mb-1.5">Genre</label>
+              <select name="genre" defaultValue={genre} className="input-base !py-2.5 text-sm">
+                <option value="">Semua genre</option>
+                {GENRES.map((g) => <option key={g} value={g}>{g}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-[var(--fg-muted)] mb-1.5">Tipe</label>
+              <select name="format" defaultValue={format} className="input-base !py-2.5 text-sm">
+                <option value="">Semua tipe</option>
+                {FORMATS.map((f) => <option key={f.value} value={f.value}>{f.label}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-[var(--fg-muted)] mb-1.5">Urutkan</label>
+              <select name="sort" defaultValue={sort} className="input-base !py-2.5 text-sm">
+                <option value="TRENDING_DESC">Trending</option>
+                <option value="POPULARITY_DESC">Terpopuler</option>
+                <option value="SCORE_DESC">Skor Tertinggi</option>
+                <option value="START_DATE_DESC">Terbaru</option>
+              </select>
+            </div>
+            <div className="sm:col-span-2 lg:col-span-5 flex items-center gap-2 pt-1">
+              <button type="submit" className="btn-primary !py-2.5 text-sm">Terapkan Filter</button>
+              {hasFilter && <Link href="/" className="btn-secondary !py-2.5 text-sm">Reset</Link>}
+            </div>
+          </form>
+        </section>
 
-        <AnimeSection
-          title="Musim Ini"
-          subtitle="Rilisan anime musim ini"
-          icon={<CalendarDays size={20} className="text-[var(--primary)]" />}
-          href="/search?sort=seasonal"
-        >
-          <Suspense fallback={<CardGridSkeleton count={10} />}>
-            <SeasonalList />
-          </Suspense>
-        </AnimeSection>
+        {hasFilter ? (
+          <section>
+            <div className="flex items-end justify-between gap-4 mb-5">
+              <div>
+                <h2 className="section-title">Hasil Filter</h2>
+                <p className="section-sub text-sm">
+                  {[q && `\"${q}\"`, genre, FORMATS.find(f => f.value === format)?.label].filter(Boolean).join(" · ") || "Semua anime"}
+                </p>
+              </div>
+            </div>
+            <Suspense key={`${q}-${genre}-${format}-${sort}-${page}`} fallback={<CardGridSkeleton count={12} />}>
+              <FilteredList q={q} genre={genre} format={format} sort={sort} page={page} />
+            </Suspense>
+          </section>
+        ) : (
+          <>
+            <AnimeSection
+              title="Sedang Tren"
+              subtitle="Anime yang lagi banyak dibicarakan"
+              icon={<TrendingUp size={20} className="text-[var(--primary)]" />}
+              href="/search?sort=trending"
+            >
+              <Suspense fallback={<CardGridSkeleton count={10} />}>
+                <TrendingList />
+              </Suspense>
+            </AnimeSection>
 
-        <AnimeSection
-          title="Paling Populer"
-          subtitle="Anime favorit sepanjang masa"
-          icon={<Star size={20} className="text-[var(--primary)]" />}
-          href="/search?sort=popular"
-        >
-          <Suspense fallback={<CardGridSkeleton count={10} />}>
-            <PopularList />
-          </Suspense>
-        </AnimeSection>
+            <AnimeSection
+              title="Musim Ini"
+              subtitle="Rilisan anime musim ini"
+              icon={<CalendarDays size={20} className="text-[var(--primary)]" />}
+              href="/search?sort=seasonal"
+            >
+              <Suspense fallback={<CardGridSkeleton count={10} />}>
+                <SeasonalList />
+              </Suspense>
+            </AnimeSection>
+
+            <AnimeSection
+              title="Paling Populer"
+              subtitle="Anime favorit sepanjang masa"
+              icon={<Star size={20} className="text-[var(--primary)]" />}
+              href="/search?sort=popular"
+            >
+              <Suspense fallback={<CardGridSkeleton count={10} />}>
+                <PopularList />
+              </Suspense>
+            </AnimeSection>
+          </>
+        )}
       </div>
     </main>
   );
@@ -107,6 +175,36 @@ function AnimeSection({
         Lihat semua <ArrowRight size={15} />
       </Link>
     </section>
+  );
+}
+
+async function FilteredList({ q, genre, format, sort, page }: { q: string; genre: string; format: string; sort: "TRENDING_DESC" | "POPULARITY_DESC" | "SCORE_DESC" | "START_DATE_DESC"; page: number }) {
+  let data;
+  try {
+    data = await getAnimeByFilter({ page, perPage: 24, search: q || undefined, genre: genre || undefined, format: format || undefined, sort });
+  } catch {
+    return <div className="card-surface p-8 text-center text-[var(--fg-muted)]">Gagal memuat hasil filter. Coba lagi.</div>;
+  }
+  if (!data.media.length) {
+    return <div className="card-surface p-8 text-center text-[var(--fg-muted)]">Tidak ada anime yang cocok dengan filter ini.</div>;
+  }
+  const params = new URLSearchParams();
+  if (q) params.set("q", q);
+  if (genre) params.set("genre", genre);
+  if (format) params.set("format", format);
+  if (sort) params.set("sort", sort);
+  return (
+    <>
+      <CardGrid anime={data.media} />
+      <div className="mt-8 flex items-center justify-center gap-3">
+        {page > 1 ? <Link href={`/?${new URLSearchParams({ ...Object.fromEntries(params), page: String(page - 1) }).toString()}`} className="btn-secondary !py-2 text-sm">Sebelumnya</Link> : <span className="btn-secondary !py-2 text-sm opacity-40 pointer-events-none">Sebelumnya</span>}
+        <span className="text-sm text-[var(--fg-muted)]">
+          Halaman <span className="font-medium text-[var(--fg)]">{data.pageInfo.currentPage}</span>
+          {!data.pageInfo.hasNextPage ? ` dari ${data.pageInfo.currentPage}` : data.pageInfo.lastPage && data.pageInfo.lastPage <= 50 ? ` dari ${data.pageInfo.lastPage}` : ""}
+        </span>
+        {data.pageInfo.hasNextPage ? <Link href={`/?${new URLSearchParams({ ...Object.fromEntries(params), page: String(page + 1) }).toString()}`} className="btn-secondary !py-2 text-sm">Berikutnya</Link> : <span className="btn-secondary !py-2 text-sm opacity-40 pointer-events-none">Berikutnya</span>}
+      </div>
+    </>
   );
 }
 

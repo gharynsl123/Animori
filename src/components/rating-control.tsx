@@ -6,11 +6,13 @@ import { useState } from "react";
 
 type Props = {
   animeId: number;
+  animeTitle: string;
+  animeImage: string | null;
   initialRating: number | null;
   isLoggedIn: boolean;
 };
 
-export function RatingControl({ animeId, initialRating, isLoggedIn }: Props) {
+export function RatingControl({ animeId, animeTitle, animeImage, initialRating, isLoggedIn }: Props) {
   const [rating, setRating] = useState<number | null>(initialRating);
   const [hover, setHover] = useState<number | null>(null);
   const [saving, setSaving] = useState(false);
@@ -28,7 +30,7 @@ export function RatingControl({ animeId, initialRating, isLoggedIn }: Props) {
       const res = await fetch("/api/ratings", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ animeId, score: value }),
+        body: JSON.stringify({ animeId, score: value, animeTitle, animeImage }),
       });
       if (!res.ok) {
         setRating(prev);

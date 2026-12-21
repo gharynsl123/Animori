@@ -6,6 +6,8 @@ import { z } from "zod";
 const schema = z.object({
   animeId: z.number().int().positive(),
   score: z.number().int().min(1).max(10),
+  animeTitle: z.string().min(1).max(300).optional(),
+  animeImage: z.string().url().nullable().optional(),
 });
 
 export async function GET(request: Request) {
@@ -40,12 +42,12 @@ export async function POST(request: Request) {
   const body = await request.json().catch(() => null);
   const parsed = schema.safeParse(body);
   if (!parsed.success) return NextResponse.json({ error: "Data tidak valid" }, { status: 400 });
-  const { animeId, score } = parsed.data;
+  const { animeId, score, animeTitle, animeImage } = parsed.data;
 
   const rating = await prisma.rating.upsert({
     where: { userId_animeId: { userId: user.id, animeId } },
-    update: { score },
-    create: { userId: user.id, animeId, score },
+    update: { score, animeTitle: animeTitle ?? null, animeImage: animeImage ?? null },
+    create: { userId: user.id, animeId, score, animeTitle: animeTitle ?? null, animeImage: animeImage ?? null },
   });
 
   const agg = await prisma.rating.aggregate({
