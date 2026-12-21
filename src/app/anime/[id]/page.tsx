@@ -1,7 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Calendar, Clock, Film, PlayCircle, Star, Tv, ArrowLeft } from "lucide-react";
+import { Calendar, Clock, Film, PlayCircle, Star, Tv, ArrowLeft, ExternalLink } from "lucide-react";
 import { getAnimeById, animeTitle, formatStatus } from "@/lib/anilist";
 import { getSessionUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
@@ -10,8 +10,31 @@ import { RatingControl } from "@/components/rating-control";
 import { ListControls } from "@/components/list-controls";
 import { EpisodeRating } from "@/components/episode-rating";
 import { getViewerPreferences } from "@/lib/preferences";
-import { isHiddenForViewer } from "@/lib/content";
+import { filterExplicit, isHiddenForViewer, shouldBlur } from "@/lib/content";
 import { getAnimeThemes } from "@/lib/themes";
+import { getAnimeExtras, type RelationCard } from "@/lib/anilist-extras";
+import { FavoriteEntityButton } from "@/components/favorite-entity-button";
+
+const RELATION_LABEL: Record<string, string> = {
+  SEQUEL: "Sekuel",
+  PREQUEL: "Prekuel",
+  ADAPTATION: "Adaptasi",
+  SOURCE: "Sumber Cerita",
+  OTHER: "Versi Lain",
+  ALTERNATIVE: "Versi Alternatif",
+  SIDE_STORY: "Cerita Sampingan",
+  SPIN_OFF: "Spin-off",
+  SUMMARY: "Ringkasan",
+  COMPILATION: "Kompilasi",
+  CONTAINS: "Memuat",
+  PARENT: "Induk",
+  CHARACTER: "Karakter",
+  SAME_UNIVERSE: "Semesta Sama",
+};
+
+function relationLabel(type: string): string {
+  return RELATION_LABEL[type] ?? type.replace(/_/g, " ").toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase());
+}
 
 type Props = { params: Promise<{ id: string }> };
 
@@ -37,7 +60,7 @@ export default async function AnimeDetailPage({ params }: Props) {
   const prefs = await getViewerPreferences();
   if (isHiddenForViewer(anime, prefs)) notFound();
 
-  const themes = await getAnimeThemes(anime);
+  const [themes, extras] = await Promise.all([getAnimeThemes(anime), getAnimeExtras(animeId)]);
   const user = await getSessionUser();
   let isFavorite = false;
   let userRating: number | null = null;
@@ -54,20 +77,29 @@ export default async function AnimeDetailPage({ params }: Props) {
   avgRating = ratingAgg._avg.score ? Math.round(ratingAgg._avg.score * 10) / 10 : null;
   ratingCount = ratingAgg._count.score;
 
+  let entityFavorites = new Set<string>();
   if (user) {
-    const [fav, rating] = await Promise.all([
+    const [fav, rating, savedEntities] = await Promise.all([
       prisma.favorite.findUnique({ where: { userId_animeId: { userId: user.id, animeId } } }),
       prisma.rating.findUnique({ where: { userId_animeId: { userId: user.id, animeId } } }),
+      prisma.entityFavorite.findMany({ where: { userId: user.id }, select: { kind: true, entityId: true } }),
     ]);
     isFavorite = !!fav;
     userRating = rating?.score ?? null;
+    entityFavorites = new Set(savedEntities.map((item) => `${item.kind}:${item.entityId}`));
+  }
+
+  const visibleRelations = filterExplicit(extras.relations, prefs);
+  const relationGroups = new Map<string, RelationCard[]>();
+  for (const relation of visibleRelations) {
+    relationGroups.set(relation.relationType, [...(relationGroups.get(relation.relationType) ?? []), relation]);
   }
 
   const title = animeTitle(anime);
   const cover = anime.coverImage.extraLarge || anime.coverImage.large;
   const banner = anime.bannerImage;
   const description = (anime.description || "Tidak ada deskripsi.").replace(/<br\s*\/?>/gi, "\n").replace(/<[^>]*>/g, "");
-  const studio = anime.studios?.nodes?.[0]?.name;
+  const studioNode = anime.studios?.nodes?.[0];
   const meta = [
     { icon: <Tv size={15} />, label: "Format", value: anime.format?.replace(/_/g, " ") },
     { icon: <Film size={15} />, label: "Episode", value: anime.episodes ? `${anime.episodes} episode` : null },
@@ -150,7 +182,14 @@ export default async function AnimeDetailPage({ params }: Props) {
                   <span className="text-sm text-[var(--fg-muted)]">Skor AniList</span>
                 </div>
               )}
-              {studio && <span className="text-sm text-[var(--fg-muted)]">Studio <span className="font-medium text-[var(--fg)]">{studio}</span></span>}
+              {studioNode && (
+                <span className="text-sm text-[var(--fg-muted)]">
+                  Studio{" "}
+                  <Link href={`/studio/${studioNode.id}`} className="font-medium text-[var(--primary)] hover:underline">
+                    {studioNode.name}
+                  </Link>
+                </span>
+              )}
             </div>
 
             <div className="mt-6 grid grid-cols-2 sm:grid-cols-3 gap-3">
@@ -224,6 +263,161 @@ export default async function AnimeDetailPage({ params }: Props) {
                 </div>
               </div>
             ) : null}
+
+            {relationGroups.size > 0 && (
+              <section className="mt-8">
+                <h2 className="text-lg font-semibold text-[var(--fg)]">Relasi Anime</h2>
+                <p className="text-sm text-[var(--fg-muted)] mt-1">
+                  Telusuri sekuel, prekuel, adaptasi, dan versi lain dari anime ini.
+                </p>
+                <div className="mt-4 space-y-5">
+                  {[...relationGroups.entries()].map(([type, items]) => (
+                    <div key={type}>
+                      <h3 className="text-sm font-semibold text-[var(--primary)] mb-2">{relationLabel(type)}</h3>
+                      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
+                        {items.map((relation) => {
+                          const blurred = shouldBlur(relation, prefs);
+                          return (
+                            <Link
+                              key={relation.id}
+                              href={`/anime/${relation.id}`}
+                              className="group flex gap-2 rounded-xl border border-[var(--border)] bg-[var(--bg-elev)] p-2 hover:bg-[var(--bg-muted)]/40 transition-colors"
+                            >
+                              <div className="relative h-20 w-14 shrink-0 overflow-hidden rounded-lg bg-[var(--bg-muted)]">
+                                {relation.cover && (
+                                  <Image src={relation.cover} alt="" fill sizes="56px" className={`object-cover ${blurred ? "blur-md scale-110" : ""}`} />
+                                )}
+                              </div>
+                              <div className="min-w-0">
+                                <p className={`line-clamp-2 text-xs font-medium text-[var(--fg)] group-hover:text-[var(--primary)] ${blurred ? "blur-[4px] select-none" : ""}`}>
+                                  {relation.title}
+                                </p>
+                                <p className="mt-1 text-[11px] text-[var(--fg-muted)]">
+                                  {[relation.format?.replace(/_/g, " "), relation.seasonYear].filter(Boolean).join(" · ")}
+                                </p>
+                              </div>
+                            </Link>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </section>
+            )}
+
+            {extras.voiceActors.length > 0 && (
+              <section className="mt-8">
+                <h2 className="text-lg font-semibold text-[var(--fg)]">Voice Actor</h2>
+                <p className="text-sm text-[var(--fg-muted)] mt-1">Pengisi suara character, bersumber dari AniList.</p>
+                <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {extras.voiceActors.map((va) => (
+                    <div key={va.id} className="card-surface p-3 flex gap-3">
+                      <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-xl bg-[var(--bg-muted)]">
+                        {va.image ? (
+                          <Image src={va.image} alt={va.name} fill sizes="64px" className="object-cover" />
+                        ) : (
+                          <span className="flex h-full items-center justify-center text-xs text-[var(--fg-muted)]">?</span>
+                        )}
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <p className="font-medium text-[var(--fg)] truncate">{va.name}</p>
+                        {va.native && <p className="text-xs text-[var(--fg-muted)] truncate">{va.native}</p>}
+                        <p className="mt-1 text-xs text-[var(--fg-muted)] line-clamp-2">
+                          Sebagai {va.characters.slice(0, 3).join(", ")}
+                        </p>
+                        {va.language && <p className="text-[11px] text-[var(--fg-muted)]">{va.language}</p>}
+                        <div className="mt-2 flex flex-wrap items-center gap-2">
+                          <FavoriteEntityButton
+                            kind="voice_actor"
+                            entityId={va.id}
+                            name={va.name}
+                            image={va.image}
+                            link={va.link}
+                            initialFavorite={entityFavorites.has(`voice_actor:${va.id}`)}
+                            isLoggedIn={!!user}
+                          />
+                          {va.link && (
+                            <a href={va.link} target="_blank" rel="noreferrer" className="btn-secondary !py-1.5 !px-2.5 text-xs inline-flex items-center gap-1">
+                              AniList <ExternalLink size={12} />
+                            </a>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </section>
+            )}
+
+            {extras.staff.length > 0 && (
+              <section className="mt-8">
+                <h2 className="text-lg font-semibold text-[var(--fg)]">Staff</h2>
+                <p className="text-sm text-[var(--fg-muted)] mt-1">Sutradara, penulis, komponis, dan kru lainnya.</p>
+                <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {extras.staff.map((person) => (
+                    <div key={person.id} className="card-surface p-3 flex gap-3">
+                      <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-xl bg-[var(--bg-muted)]">
+                        {person.image ? (
+                          <Image src={person.image} alt={person.name} fill sizes="64px" className="object-cover" />
+                        ) : (
+                          <span className="flex h-full items-center justify-center text-xs text-[var(--fg-muted)]">?</span>
+                        )}
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <p className="font-medium text-[var(--fg)] truncate">{person.name}</p>
+                        {person.native && <p className="text-xs text-[var(--fg-muted)] truncate">{person.native}</p>}
+                        <p className="mt-1 text-xs text-[var(--fg-muted)] line-clamp-2">{person.roles.slice(0, 2).join(", ")}</p>
+                        <div className="mt-2 flex flex-wrap items-center gap-2">
+                          <FavoriteEntityButton
+                            kind="staff"
+                            entityId={person.id}
+                            name={person.name}
+                            image={person.image}
+                            link={person.link}
+                            initialFavorite={entityFavorites.has(`staff:${person.id}`)}
+                            isLoggedIn={!!user}
+                          />
+                          {person.link && (
+                            <a href={person.link} target="_blank" rel="noreferrer" className="btn-secondary !py-1.5 !px-2.5 text-xs inline-flex items-center gap-1">
+                              AniList <ExternalLink size={12} />
+                            </a>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </section>
+            )}
+
+            {studioNode && (
+              <section className="mt-8">
+                <h2 className="text-lg font-semibold text-[var(--fg)]">Studio</h2>
+                <p className="text-sm text-[var(--fg-muted)] mt-1">Klik nama studio untuk melihat profil dan daftar anime yang dibuat.</p>
+                <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {anime.studios.nodes.map((node) => (
+                    <div key={node.id} className="card-surface p-3 flex items-center justify-between gap-3">
+                      <div className="min-w-0">
+                        <Link href={`/studio/${node.id}`} className="font-medium text-[var(--fg)] hover:text-[var(--primary)] truncate block">
+                          {node.name}
+                        </Link>
+                        <p className="text-[11px] text-[var(--fg-muted)]">Lihat profil & daftar anime</p>
+                      </div>
+                      <FavoriteEntityButton
+                        kind="studio"
+                        entityId={node.id}
+                        name={node.name}
+                        link={node.siteUrl}
+                        initialFavorite={entityFavorites.has(`studio:${node.id}`)}
+                        isLoggedIn={!!user}
+                        compact
+                      />
+                    </div>
+                  ))}
+                </div>
+              </section>
+            )}
 
             <div className="mt-8 rounded-2xl border border-[var(--border)] bg-[var(--bg-elev)] p-5">
               <h2 className="text-lg font-semibold text-[var(--fg)]">Rating Komunitas Animori</h2>

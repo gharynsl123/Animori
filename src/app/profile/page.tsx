@@ -21,12 +21,19 @@ function statusLabel(s: string) {
   return STATUS_LABEL[s] || s;
 }
 
+const ENTITY_GROUPS = [
+  { kind: "voice_actor", title: "Voice Actor Favorit" },
+  { kind: "staff", title: "Staff / Sutradara Favorit" },
+  { kind: "studio", title: "Studio Favorit" },
+] as const;
+
 export default async function ProfilePage() {
   const user = await getCurrentUser();
   if (!user) redirect("/login?next=/profile");
 
-  const [favorites, ratings, listEntries, episodeRatings, prefs] = await Promise.all([
+  const [favorites, entityFavorites, ratings, listEntries, episodeRatings, prefs] = await Promise.all([
     prisma.favorite.findMany({ where: { userId: user.id }, orderBy: { createdAt: "desc" } }),
+    prisma.entityFavorite.findMany({ where: { userId: user.id }, orderBy: { createdAt: "desc" } }),
     prisma.rating.findMany({ where: { userId: user.id }, orderBy: { updatedAt: "desc" } }),
     prisma.listEntry.findMany({ where: { userId: user.id }, orderBy: { updatedAt: "desc" } }),
     prisma.episodeRating.findMany({ where: { userId: user.id }, orderBy: { updatedAt: "desc" }, take: 20 }),
@@ -145,6 +152,50 @@ export default async function ProfilePage() {
           </div>
         )}
       </section>
+
+      {ENTITY_GROUPS.map((group) => {
+        const items = entityFavorites.filter((item) => item.kind === group.kind);
+        if (items.length === 0) return null;
+        return (
+          <section className="mb-10" key={group.kind}>
+            <div className="flex items-center gap-2 mb-4">
+              <Heart size={18} className="text-[var(--primary)]" />
+              <h2 className="text-xl font-semibold text-[var(--fg)]">{group.title}</h2>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
+              {items.map((item) => {
+                const href = group.kind === "studio" ? `/studio/${item.entityId}` : item.link;
+                const body = (
+                  <>
+                    <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-xl bg-[var(--bg-muted)]">
+                      {item.image ? (
+                        <Image src={item.image} alt={item.name} fill sizes="48px" className="object-cover" />
+                      ) : (
+                        <span className="flex h-full items-center justify-center text-[var(--fg-muted)]"><UserCircle size={20} /></span>
+                      )}
+                    </div>
+                    <div className="min-w-0">
+                      <p className="font-medium text-[var(--fg)] truncate">{item.name}</p>
+                      <p className="text-xs text-[var(--fg-muted)]">
+                        {group.kind === "studio" ? "Lihat profil studio" : "Lihat profil di AniList"}
+                      </p>
+                    </div>
+                  </>
+                );
+                return href ? (
+                  <a key={item.id} href={href} target={href.startsWith("http") ? "_blank" : undefined} rel="noreferrer" className="card-surface p-3 flex items-center gap-3 hover:bg-[var(--bg-muted)]/40 transition-colors">
+                    {body}
+                  </a>
+                ) : (
+                  <div key={item.id} className="card-surface p-3 flex items-center gap-3">
+                    {body}
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+        );
+      })}
 
       <section className="mb-10">
         <div className="flex items-center gap-2 mb-4">

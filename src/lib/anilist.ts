@@ -18,7 +18,7 @@ export type Anime = {
   averageScore: number | null;
   meanScore: number | null;
   popularity: number | null;
-  studios: { nodes: { name: string }[] };
+  studios: { nodes: { id: number; name: string; siteUrl: string | null }[] };
   trailer: { id: string | null; site: string | null; thumbnail: string | null } | null;
   nextAiringEpisode: { airingAt: number; episode: number } | null;
 };
@@ -30,7 +30,7 @@ export type AnimePage = {
 
 const ANILIST_URL = "https://graphql.anilist.co";
 
-const MEDIA_FIELDS = `
+export const MEDIA_FIELDS = `
   id
   idMal
   title { romaji english native }
@@ -49,12 +49,12 @@ const MEDIA_FIELDS = `
   averageScore
   meanScore
   popularity
-  studios(isMain: true) { nodes { name } }
+  studios(isMain: true) { nodes { id name siteUrl } }
   trailer { id site thumbnail }
   nextAiringEpisode { airingAt episode }
 `;
 
-async function anilistFetch<T>(query: string, variables: Record<string, unknown>, revalidate = 600): Promise<T> {
+export async function anilistFetch<T>(query: string, variables: Record<string, unknown>, revalidate = 600): Promise<T> {
   const res = await fetch(ANILIST_URL, {
     method: "POST",
     headers: { "Content-Type": "application/json", Accept: "application/json" },
@@ -258,7 +258,7 @@ export function formatStatus(status: string | null): string {
 }
 
 export const GENRES = [
-  "Action","Adventure","Comedy","Drama","Fantasy","Horror","Mystery","Romance","Sci-Fi","Slice of Life","Sports","Supernatural","Thriller","Mecha","Music","Psychological"
+  "Action","Adventure","Comedy","Drama","Ecchi","Fantasy","Hentai","Horror","Mahou Shoujo","Mystery","Romance","Sci-Fi","Slice of Life","Sports","Supernatural","Thriller","Mecha","Music","Psychological"
 ] as const;
 
 export const FORMATS = [
