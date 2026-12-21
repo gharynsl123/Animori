@@ -93,6 +93,6 @@ Honestly, this is my first time working with TypeScript, so I'm still learning a
 - `npm run start` — Start the production server.
 - `npm run lint` — Run ESLint.
 
-## 🙏 Thanks for Stopping By!
+## Thanks !
 
-Feel free to explore, try things out, and see what you can do with it. Feedback and suggestions are always welcome! ♡
+Feel free to explore, try things out, and see what you can do with it. Feedback and suggestions are always welcome!
