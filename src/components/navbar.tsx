@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { Search, ScanSearch, User, LogIn, Sparkles } from "lucide-react";
+import Image from "next/image";
+import { Search, ScanSearch, User, LogIn } from "lucide-react";
 import { getSessionUser } from "@/lib/auth";
 import { ThemeToggle } from "./theme-toggle";
 import { LogoutButton } from "./logout-button";
@@ -10,11 +11,20 @@ export async function Navbar() {
     <header className="sticky top-0 z-40 border-b border-[var(--border)]/80 bg-[var(--bg)]/90 backdrop-blur-md">
       <div className="container-shell flex h-16 items-center justify-between gap-4">
         <div className="flex items-center gap-6">
-          <Link href="/" className="flex items-center gap-2 font-bold text-lg tracking-tight text-[var(--fg)]">
-            <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--primary-soft)] text-[var(--primary)]">
-              <Sparkles size={18} />
-            </span>
-            <span>Animori</span>
+          <Link
+            href="/"
+            aria-label="Animori Beranda"
+            className="flex items-center shrink-0"
+          >
+            <Image
+              src="/logo.png"
+              alt="Animori"
+              width={2386}
+              height={860}
+              sizes="112px"
+              loading="eager"
+              className="brand-logo h-9 w-auto object-contain"
+            />
           </Link>
           <nav className="hidden md:flex items-center gap-1 text-sm text-[var(--fg-muted)]">
             <Link href="/" className="rounded-md px-3 py-2 hover:bg-[var(--bg-muted)] hover:text-[var(--fg)] transition-colors">Beranda</Link>

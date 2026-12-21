@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { ThemeProvider } from "@/components/theme-provider";
@@ -21,11 +22,11 @@ export const metadata: Metadata = {
   },
   description:
     "Animori adalah tempat untuk menjelajahi anime, melihat detail lengkap, mencari judul anime dari screenshot, dan menyimpan favoritmu.",
-  // TODO: Ganti dengan file icon/logo milikmu. Taruh file di /public:
-  // - /public/favicon.ico (icon tab browser)
-  // - /public/icon.png (app icon)
-  // - /public/apple-icon.png (Apple touch icon)
-  // - /public/logo.svg atau /public/logo.png (logo navbar, opsional jika ingin pakai gambar)
+  icons: {
+    icon: [{ url: "/icon.png", type: "image/png" }],
+    shortcut: "/icon.png",
+    apple: "/icon.png",
+  },
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
@@ -50,6 +51,14 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <footer className="border-t border-[var(--border)] py-8 mt-10">
             <div className="container-shell flex flex-col sm:flex-row items-center justify-between gap-4 text-sm text-[var(--fg-muted)]">
               <div className="flex items-center gap-2">
+                <Image
+                  src="/icon.png"
+                  alt="Animori"
+                  width={24}
+                  height={24}
+                  sizes="24px"
+                  className="h-6 w-6 rounded-md object-cover"
+                />
                 <span className="font-semibold text-[var(--fg)]">Animori</span>
                 <span className="text-[var(--border)]">•</span>
                 <span>Jelajahi dunia anime dengan tenang.</span>
