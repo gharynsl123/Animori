@@ -3,6 +3,8 @@ import Link from "next/link";
 import { ArrowRight, Search, ScanSearch, TrendingUp, CalendarDays, Star, SlidersHorizontal } from "lucide-react";
 import { getAnimeByFilter, getTrendingAnime, getPopularAnime, getSeasonalAnime, GENRES, FORMATS } from "@/lib/anilist";
 import { AnimeCard, AnimeCardSkeleton } from "@/components/anime-card";
+import { getViewerPreferences } from "@/lib/preferences";
+import { canAccessExplicit, filterExplicit, shouldBlur } from "@/lib/content";
 
 type Props = { searchParams: Promise<{ genre?: string; format?: string; sort?: string; q?: string; page?: string }> };
 
@@ -179,9 +181,12 @@ function AnimeSection({
 }
 
 async function FilteredList({ q, genre, format, sort, page }: { q: string; genre: string; format: string; sort: "TRENDING_DESC" | "POPULARITY_DESC" | "SCORE_DESC" | "START_DATE_DESC"; page: number }) {
+  const prefs = await getViewerPreferences();
+  const includeAdult = canAccessExplicit(prefs);
   let data;
   try {
-    data = await getAnimeByFilter({ page, perPage: 24, search: q || undefined, genre: genre || undefined, format: format || undefined, sort });
+    data = await getAnimeByFilter({ page, perPage: 24, search: q || undefined, genre: genre || undefined, format: format || undefined, sort, includeAdult });
+    data = { ...data, media: filterExplicit(data.media, prefs) };
   } catch {
     return <div className="card-surface p-8 text-center text-[var(--fg-muted)]">Gagal memuat hasil filter. Coba lagi.</div>;
   }
@@ -195,7 +200,7 @@ async function FilteredList({ q, genre, format, sort, page }: { q: string; genre
   if (sort) params.set("sort", sort);
   return (
     <>
-      <CardGrid anime={data.media} />
+      <CardGrid anime={data.media} prefs={prefs} />
       <div className="mt-8 flex items-center justify-center gap-3">
         {page > 1 ? <Link href={`/?${new URLSearchParams({ ...Object.fromEntries(params), page: String(page - 1) }).toString()}`} className="btn-secondary !py-2 text-sm">Sebelumnya</Link> : <span className="btn-secondary !py-2 text-sm opacity-40 pointer-events-none">Sebelumnya</span>}
         <span className="text-sm text-[var(--fg-muted)]">
@@ -209,25 +214,28 @@ async function FilteredList({ q, genre, format, sort, page }: { q: string; genre
 }
 
 async function TrendingList() {
-  const data = await getTrendingAnime(1, 10);
-  return <CardGrid anime={data.media} />;
+  const prefs = await getViewerPreferences();
+  const data = await getTrendingAnime(1, 10, canAccessExplicit(prefs));
+  return <CardGrid anime={filterExplicit(data.media, prefs)} prefs={prefs} />;
 }
 
 async function SeasonalList() {
-  const data = await getSeasonalAnime(1, 10);
-  return <CardGrid anime={data.media} />;
+  const prefs = await getViewerPreferences();
+  const data = await getSeasonalAnime(1, 10, canAccessExplicit(prefs));
+  return <CardGrid anime={filterExplicit(data.media, prefs)} prefs={prefs} />;
 }
 
 async function PopularList() {
-  const data = await getPopularAnime(1, 10);
-  return <CardGrid anime={data.media} />;
+  const prefs = await getViewerPreferences();
+  const data = await getPopularAnime(1, 10, canAccessExplicit(prefs));
+  return <CardGrid anime={filterExplicit(data.media, prefs)} prefs={prefs} />;
 }
 
-function CardGrid({ anime }: { anime: Awaited<ReturnType<typeof getTrendingAnime>>["media"] }) {
+function CardGrid({ anime, prefs = null }: { anime: Awaited<ReturnType<typeof getTrendingAnime>>["media"]; prefs?: Awaited<ReturnType<typeof getViewerPreferences>> }) {
   return (
     <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
       {anime.map((item) => (
-        <AnimeCard key={item.id} anime={item} />
+        <AnimeCard key={item.id} anime={item} blur={shouldBlur(item, prefs)} />
       ))}
     </div>
   );

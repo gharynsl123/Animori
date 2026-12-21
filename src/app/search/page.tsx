@@ -3,6 +3,8 @@ import Link from "next/link";
 import { Search, ChevronLeft, ChevronRight } from "lucide-react";
 import { searchAnime, getTrendingAnime, getPopularAnime, getSeasonalAnime } from "@/lib/anilist";
 import { AnimeCard, AnimeCardSkeleton } from "@/components/anime-card";
+import { getViewerPreferences } from "@/lib/preferences";
+import { canAccessExplicit, filterExplicit, shouldBlur } from "@/lib/content";
 
 export const metadata = {
   title: "Jelajah Anime",
@@ -79,16 +81,18 @@ export default async function SearchPage({ searchParams }: Props) {
 }
 
 async function Results({ q, sort, page }: { q: string; sort: string; page: number }) {
+  const prefs = await getViewerPreferences();
+  const includeAdult = canAccessExplicit(prefs);
   let data;
   try {
     if (q) {
-      data = await searchAnime(q, page, 24);
+      data = await searchAnime(q, page, 24, includeAdult);
     } else if (sort === "popular") {
-      data = await getPopularAnime(page, 24);
+      data = await getPopularAnime(page, 24, includeAdult);
     } else if (sort === "seasonal") {
-      data = await getSeasonalAnime(page, 24);
+      data = await getSeasonalAnime(page, 24, includeAdult);
     } else {
-      data = await getTrendingAnime(page, 24);
+      data = await getTrendingAnime(page, 24, includeAdult);
     }
   } catch {
     return (
@@ -98,6 +102,8 @@ async function Results({ q, sort, page }: { q: string; sort: string; page: numbe
       </div>
     );
   }
+
+  data = { ...data, media: filterExplicit(data.media, prefs) };
 
   if (!data.media.length) {
     return (
@@ -116,7 +122,7 @@ async function Results({ q, sort, page }: { q: string; sort: string; page: numbe
     <>
       <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
         {data.media.map((anime) => (
-          <AnimeCard key={anime.id} anime={anime} />
+          <AnimeCard key={anime.id} anime={anime} blur={shouldBlur(anime, prefs)} />
         ))}
       </div>
 

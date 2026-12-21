@@ -2,6 +2,8 @@ import Link from "next/link";
 import Image from "next/image";
 import { redirect } from "next/navigation";
 import { Heart, Star, UserCircle, ListChecks, Clock } from "lucide-react";
+import { ProfileSettings } from "@/components/profile-settings";
+import { parseBlockedGenres } from "@/lib/content";
 import { getCurrentUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 
@@ -23,11 +25,12 @@ export default async function ProfilePage() {
   const user = await getCurrentUser();
   if (!user) redirect("/login?next=/profile");
 
-  const [favorites, ratings, listEntries, episodeRatings] = await Promise.all([
+  const [favorites, ratings, listEntries, episodeRatings, prefs] = await Promise.all([
     prisma.favorite.findMany({ where: { userId: user.id }, orderBy: { createdAt: "desc" } }),
     prisma.rating.findMany({ where: { userId: user.id }, orderBy: { updatedAt: "desc" } }),
     prisma.listEntry.findMany({ where: { userId: user.id }, orderBy: { updatedAt: "desc" } }),
     prisma.episodeRating.findMany({ where: { userId: user.id }, orderBy: { updatedAt: "desc" }, take: 20 }),
+    prisma.user.findUnique({ where: { id: user.id }, select: { birthYear: true, birthMonth: true, blockedGenres: true, blurExplicit: true } }),
   ]);
 
   return (
@@ -55,6 +58,15 @@ export default async function ProfilePage() {
           </div>
         </div>
       </div>
+
+      <section className="mb-10">
+        <ProfileSettings
+          birthYear={prefs?.birthYear ?? null}
+          birthMonth={prefs?.birthMonth ?? null}
+          blockedGenres={parseBlockedGenres(prefs?.blockedGenres)}
+          blurExplicit={prefs?.blurExplicit ?? false}
+        />
+      </section>
 
       <section className="mb-10">
         <div className="flex items-center gap-2 mb-4">

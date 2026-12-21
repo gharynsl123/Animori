@@ -13,6 +13,10 @@ model User {
   displayName    String
   username       String          @unique
   passwordHash   String
+  birthYear      Int?
+  birthMonth     Int?
+  blockedGenres  String?         // JSON array, default di aplikasi: ecchi, hentai, erotica
+  blurExplicit   Boolean         @default(false)
   createdAt      DateTime        @default(now())
   updatedAt      DateTime        @updatedAt
   favorites      Favorite[]
@@ -55,7 +59,7 @@ model ListEntry {
   animeTitle String
   animeImage String?
   animeEpisodes Int?
-  status     String   // plan_to_watch | watching | completed | on_hold | dropped
+  status     String
   progress   Int      @default(0)
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt

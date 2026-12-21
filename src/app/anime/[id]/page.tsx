@@ -9,6 +9,9 @@ import { FavoriteButton } from "@/components/favorite-button";
 import { RatingControl } from "@/components/rating-control";
 import { ListControls } from "@/components/list-controls";
 import { EpisodeRating } from "@/components/episode-rating";
+import { getViewerPreferences } from "@/lib/preferences";
+import { isHiddenForViewer } from "@/lib/content";
+import { getAnimeThemes } from "@/lib/themes";
 
 type Props = { params: Promise<{ id: string }> };
 
@@ -31,6 +34,10 @@ export default async function AnimeDetailPage({ params }: Props) {
   const anime = await getAnimeById(animeId);
   if (!anime) notFound();
 
+  const prefs = await getViewerPreferences();
+  if (isHiddenForViewer(anime, prefs)) notFound();
+
+  const themes = await getAnimeThemes(anime);
   const user = await getSessionUser();
   let isFavorite = false;
   let userRating: number | null = null;
@@ -179,6 +186,44 @@ export default async function AnimeDetailPage({ params }: Props) {
                 </div>
               </div>
             )}
+
+            {themes.source === "jikan" ? (
+              <div className="mt-6 space-y-5">
+                {themes.openings.length > 0 && (
+                  <div>
+                    <h2 className="text-sm font-semibold text-[var(--fg)] mb-2">Tema Pembuka</h2>
+                    <ol className="space-y-1.5">
+                      {themes.openings.map((song, i) => (
+                        <li key={`${song}-${i}`} className="text-sm text-[var(--fg-muted)]">
+                          <span className="mr-2 font-medium text-[var(--primary)]">{i + 1}.</span>{song}
+                        </li>
+                      ))}
+                    </ol>
+                  </div>
+                )}
+                {themes.endings.length > 0 && (
+                  <div>
+                    <h2 className="text-sm font-semibold text-[var(--fg)] mb-2">Tema Penutup</h2>
+                    <ol className="space-y-1.5">
+                      {themes.endings.map((song, i) => (
+                        <li key={`${song}-${i}`} className="text-sm text-[var(--fg-muted)]">
+                          <span className="mr-2 font-medium text-[var(--primary)]">{i + 1}.</span>{song}
+                        </li>
+                      ))}
+                    </ol>
+                  </div>
+                )}
+              </div>
+            ) : themes.tags.length > 0 ? (
+              <div className="mt-6">
+                <h2 className="text-sm font-semibold text-[var(--fg)] mb-2">Tema / Tag</h2>
+                <div className="flex flex-wrap gap-2">
+                  {themes.tags.map((t) => (
+                    <span key={t} className="rounded-full border border-[var(--border)] bg-[var(--bg-elev)] px-3 py-1.5 text-xs text-[var(--fg-muted)]">{t}</span>
+                  ))}
+                </div>
+              </div>
+            ) : null}
 
             <div className="mt-8 rounded-2xl border border-[var(--border)] bg-[var(--bg-elev)] p-5">
               <h2 className="text-lg font-semibold text-[var(--fg)]">Rating Komunitas Animori</h2>

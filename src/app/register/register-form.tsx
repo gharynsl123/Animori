@@ -8,11 +8,11 @@ export function RegisterForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const next = searchParams.get("next") || "/profile";
-  const [form, setForm] = useState({ email: "", displayName: "", username: "", password: "" });
+  const [form, setForm] = useState({ email: "", displayName: "", username: "", password: "", birthYear: String(new Date().getFullYear() - 20), birthMonth: "1" });
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
-  const onChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const onChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
     setForm((p) => ({ ...p, [e.target.name]: e.target.value }));
   };
 
@@ -24,7 +24,7 @@ export function RegisterForm() {
       const res = await fetch("/api/auth/register", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(form),
+        body: JSON.stringify({ ...form, birthYear: Number(form.birthYear), birthMonth: Number(form.birthMonth) }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -65,6 +65,19 @@ export function RegisterForm() {
         <label className="block text-sm font-medium text-[var(--fg)] mb-1.5">Password</label>
         <input name="password" type="password" className="input-base" value={form.password} onChange={onChange} placeholder="Minimal 6 karakter" autoComplete="new-password" required minLength={6} />
       </div>
+      <div className="grid grid-cols-2 gap-3">
+        <div>
+          <label className="block text-sm font-medium text-[var(--fg)] mb-1.5">Tahun lahir</label>
+          <input name="birthYear" type="number" className="input-base" value={form.birthYear} onChange={onChange} min={1900} max={new Date().getFullYear()} required />
+        </div>
+        <div>
+          <label className="block text-sm font-medium text-[var(--fg)] mb-1.5">Bulan lahir</label>
+          <select name="birthMonth" className="input-base" value={form.birthMonth} onChange={onChange} required>
+            {Array.from({ length: 12 }).map((_, i) => <option key={i + 1} value={i + 1}>{new Date(2000, i, 1).toLocaleString("id-ID", { month: "long" })}</option>)}
+          </select>
+        </div>
+      </div>
+      <p className="text-xs text-[var(--fg-muted)]">Konten eksplisit hanya bisa diakses jika usiamu 18 tahun ke atas.</p>
       <button type="submit" disabled={loading} className="btn-primary w-full">
         {loading ? "Memproses..." : "Buat Akun"}
       </button>
