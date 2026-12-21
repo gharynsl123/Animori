@@ -20,7 +20,7 @@ This project is still a work in progress, and I know there's a lot more I can im
 
 ---
 
-## ✨ Features
+## Features
 
 - **Discover & Filter (`/`, `/search`):** Browse trending, seasonal, and popular anime, or filter by keyword, genre, format (`TV`, `Movie`, `OVA`, `ONA`, `Special`), and sort order.
 - **Find Anime from a Screenshot (`/trace`):** Upload an anime screenshot to identify the title, episode, and timestamp using image matching.
@@ -40,13 +40,13 @@ Honestly, this is my first time working with TypeScript, so I'm still learning a
 - **Database & ORM:** [Prisma](https://www.prisma.io/) with SQLite (local default)
 - **Auth & Validation:** JWT via [`jose`](https://github.com/panva/jose), [`bcryptjs`](https://github.com/dcodeIO/bcryptjs), and [`zod`](https://zod.dev/)
 
-## 🌐 External APIs Used
+## External APIs Used
 
 - **[AniList GraphQL API](https://anilist.co/)** — Anime catalog, search, metadata, relations, staff, voice actors, and studios.
 - **[trace.moe API](https://trace.moe/)** — Reverse image search for identifying anime from screenshots.
 - **[Jikan API v4](https://jikan.moe/)** — Opening and ending theme songs (with AniList tag fallback).
 
-## 🚀 Getting Started
+## Getting Started
 
 ### Prerequisites
 - Node.js 20+ and npm
@@ -86,7 +86,7 @@ Honestly, this is my first time working with TypeScript, so I'm still learning a
    ```
    Open [http://localhost:3000](http://localhost:3000) in your browser.
 
-## 📜 Available Scripts
+## Available Scripts
 
 - `npm run dev` — Start the development server.
 - `npm run build` — Generate Prisma Client and build for production.
