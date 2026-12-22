@@ -164,7 +164,11 @@ export default async function ProfilePage() {
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
               {items.map((item) => {
-                const href = group.kind === "studio" ? `/studio/${item.entityId}` : item.link;
+                const href = group.kind === "studio"
+                  ? `/studio/${item.entityId}`
+                  : group.kind === "voice_actor"
+                    ? `/voice-actor/${item.entityId}`
+                    : item.link;
                 const body = (
                   <>
                     <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-xl bg-[var(--bg-muted)]">

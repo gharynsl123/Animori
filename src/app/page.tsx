@@ -5,6 +5,8 @@ import { getAnimeByFilter, getTrendingAnime, getPopularAnime, getSeasonalAnime, 
 import { AnimeCard, AnimeCardSkeleton } from "@/components/anime-card";
 import { getViewerPreferences } from "@/lib/preferences";
 import { canAccessExplicit, filterExplicit, shouldBlur } from "@/lib/content";
+import { getRandomQuote } from "@/lib/animechan";
+import { QuoteWidget } from "@/components/quote-widget";
 
 type Props = { searchParams: Promise<{ genre?: string; format?: string; sort?: string; q?: string; page?: string }> };
 
@@ -16,6 +18,7 @@ export default async function Home({ searchParams }: Props) {
   const sort = (sp.sort || "TRENDING_DESC") as "TRENDING_DESC" | "POPULARITY_DESC" | "SCORE_DESC" | "START_DATE_DESC";
   const page = Math.max(1, Number(sp.page || "1") || 1);
   const hasFilter = !!(genre || format || q || sp.sort === "SCORE_DESC" || sp.sort === "START_DATE_DESC" || sp.sort === "POPULARITY_DESC");
+  const quote = await getRandomQuote();
 
   return (
     <main>
@@ -48,6 +51,8 @@ export default async function Home({ searchParams }: Props) {
       </section>
 
       <div className="container-shell py-10 space-y-10">
+        <QuoteWidget initialQuote={quote} />
+
         <section className="card-surface p-5">
           <div className="flex items-center gap-2 mb-4">
             <SlidersHorizontal size={18} className="text-[var(--primary)]" />

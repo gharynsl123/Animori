@@ -14,6 +14,12 @@ export type RelationCard = {
   genres: string[];
 };
 
+export type VoiceActorCharacter = {
+  id: number;
+  name: string;
+  image: string | null;
+};
+
 export type VoiceActor = {
   id: number;
   name: string;
@@ -21,7 +27,7 @@ export type VoiceActor = {
   image: string | null;
   link: string | null;
   language: string | null;
-  characters: string[];
+  characters: VoiceActorCharacter[];
 };
 
 export type StaffPerson = {
@@ -48,6 +54,30 @@ export type StudioInfo = {
   media: Anime[];
 };
 
+export type CharacterRole = {
+  characterId: number;
+  characterName: string;
+  characterImage: string | null;
+  animeId: number;
+  animeTitle: string;
+  animeCover: string | null;
+  animeFormat: string | null;
+  animeYear: number | null;
+  role: string | null;
+  isAdult: boolean;
+  genres: string[];
+};
+
+export type VoiceActorInfo = {
+  id: number;
+  name: string;
+  native: string | null;
+  image: string | null;
+  siteUrl: string | null;
+  favourites: number;
+  roles: CharacterRole[];
+};
+
 function titleOf(title: Title): string {
   return title.english || title.romaji || title.native || "Untitled";
 }
@@ -64,11 +94,10 @@ export async function getAnimeExtras(id: number): Promise<AnimeExtras> {
             node { id title { romaji english native } coverImage { large extraLarge } format seasonYear isAdult genres }
           }
         }
-        characters(perPage: 12) {
+        characters(perPage: 12, sort: [ROLE, RELEVANCE, ID]) {
           edges {
             node { id name { full } image { large medium } }
-            jp: voiceActors(language: JAPANESE) { id name { full native } languageV2 image { large medium } siteUrl }
-            en: voiceActors(language: ENGLISH) { id name { full native } languageV2 image { large medium } siteUrl }
+            voiceActors(sort: [LANGUAGE]) { id name { full native } languageV2 image { large medium } siteUrl }
           }
         }
         staff(perPage: 12) {
@@ -84,9 +113,8 @@ export async function getAnimeExtras(id: number): Promise<AnimeExtras> {
         relations: { edges: { relationType: string; node: { id: number; title: Title; coverImage: Image; format: string | null; seasonYear: number | null; isAdult: boolean; genres: string[] } }[] } | null;
         characters: {
           edges: {
-            node: { name: { full: string } };
-            jp: { id: number; name: { full: string; native: string | null }; languageV2: string | null; image: Image; siteUrl: string | null }[] | null;
-            en: { id: number; name: { full: string; native: string | null }; languageV2: string | null; image: Image; siteUrl: string | null }[] | null;
+            node: { id: number; name: { full: string }; image: Image };
+            voiceActors: { id: number; name: { full: string; native: string | null }; languageV2: string | null; image: Image; siteUrl: string | null }[] | null;
           }[];
         } | null;
         staff: { edges: { role: string | null; node: { id: number; name: { full: string; native: string | null }; image: Image; siteUrl: string | null } | null }[] } | null;
@@ -109,8 +137,12 @@ export async function getAnimeExtras(id: number): Promise<AnimeExtras> {
 
     const actorMap = new Map<number, VoiceActor>();
     for (const edge of media.characters?.edges ?? []) {
-      const characterName = edge.node.name.full;
-      for (const va of [...(edge.jp ?? []), ...(edge.en ?? [])]) {
+      const character = {
+        id: edge.node.id,
+        name: edge.node.name.full,
+        image: edge.node.image.large || edge.node.image.medium || null,
+      };
+      for (const va of edge.voiceActors ?? []) {
         const current = actorMap.get(va.id) ?? {
           id: va.id,
           name: va.name.full,
@@ -120,7 +152,7 @@ export async function getAnimeExtras(id: number): Promise<AnimeExtras> {
           language: va.languageV2,
           characters: [],
         };
-        if (!current.characters.includes(characterName)) current.characters.push(characterName);
+        if (!current.characters.some((item) => item.id === character.id)) current.characters.push(character);
         actorMap.set(va.id, current);
       }
     }
@@ -186,6 +218,81 @@ export async function getStudio(id: number): Promise<StudioInfo | null> {
       isAnimationStudio: studio.isAnimationStudio,
       favourites: studio.favourites ?? 0,
       media: (studio.media?.nodes ?? []).map(withThemes),
+    };
+  } catch {
+    return null;
+  }
+}
+
+export async function getVoiceActor(id: number): Promise<VoiceActorInfo | null> {
+  const query = `
+    query ($id: Int) {
+      Staff(id: $id) {
+        id
+        name { full native }
+        image { large medium }
+        siteUrl
+        favourites
+        characterMedia(page: 1, perPage: 24, sort: POPULARITY_DESC) {
+          edges {
+            characterRole
+            node { id title { romaji english native } coverImage { large extraLarge } format seasonYear isAdult genres }
+            characters { id name { full } image { large medium } }
+          }
+        }
+      }
+    }
+  `;
+
+  try {
+    const data = await anilistFetch<{
+      Staff: {
+        id: number;
+        name: { full: string; native: string | null };
+        image: Image;
+        siteUrl: string | null;
+        favourites: number | null;
+        characterMedia: {
+          edges: {
+            characterRole: string | null;
+            node: { id: number; title: Title; coverImage: Image; format: string | null; seasonYear: number | null; isAdult: boolean; genres: string[] } | null;
+            characters: { id: number; name: { full: string }; image: Image }[] | null;
+          }[];
+        } | null;
+      } | null;
+    }>(query, { id }, 1800);
+
+    const staff = data.Staff;
+    if (!staff) return null;
+
+    const roles: CharacterRole[] = [];
+    for (const edge of staff.characterMedia?.edges ?? []) {
+      if (!edge.node) continue;
+      for (const character of edge.characters ?? []) {
+        roles.push({
+          characterId: character.id,
+          characterName: character.name.full,
+          characterImage: character.image.large || character.image.medium || null,
+          animeId: edge.node.id,
+          animeTitle: titleOf(edge.node.title),
+          animeCover: edge.node.coverImage.extraLarge || edge.node.coverImage.large || null,
+          animeFormat: edge.node.format,
+          animeYear: edge.node.seasonYear,
+          role: edge.characterRole,
+          isAdult: edge.node.isAdult,
+          genres: edge.node.genres ?? [],
+        });
+      }
+    }
+
+    return {
+      id: staff.id,
+      name: staff.name.full,
+      native: staff.name.native,
+      image: staff.image.large || staff.image.medium || null,
+      siteUrl: staff.siteUrl,
+      favourites: staff.favourites ?? 0,
+      roles,
     };
   } catch {
     return null;
